@@ -13,7 +13,7 @@ const ALARMES_MIN = [60, 15]; // avisos antes do trabalho (minutos)
 const FOLHA = 'Trabalhos';
 const COLS = ['id', 'data', 'hora', 'duracao', 'nome', 'nif', 'morada', 'telefone',
 'servico', 'tecnico', 'estado', 'valor', 'pagamento', 'notas',
-'eventoId', 'criado', 'atualizado', 'fatura', 'lembrado', 'iva', 'total', 'orcamento','fotos', 'pagoEm', 'origem', 'material', 'concluidoEm', 'faturaFeita', 'faturaAviso'];
+'eventoId', 'criado', 'atualizado', 'fatura', 'lembrado', 'iva', 'total', 'orcamento','fotos', 'pagoEm', 'origem', 'material', 'concluidoEm','faturaFeita', 'faturaAviso', 'minhaParte'];
 const IVA_TAXA = 0.23;
 
 function doGet() {
@@ -167,7 +167,7 @@ if (papel === 'tecnico' && linha < 0) throw new Error('Só o dono pode criar tra
 let campos = papel === 'tecnico'
 ? ['estado', 'valor', 'pagamento', 'notas', 'fatura', 'material']
 : ['data', 'hora', 'duracao', 'nome', 'nif', 'morada', 'telefone', 'servico',
-'tecnico', 'estado', 'valor', 'pagamento', 'notas', 'fatura', 'pagoEm', 'origem', 'material', 'faturaFeita'];
+'tecnico', 'estado', 'valor', 'pagamento', 'notas', 'fatura', 'pagoEm', 'origem', 'material', 'faturaFeita', 'minhaParte'];
 if (papel === 'tecnico' && d.fatura === 'Sim') campos = campos.concat(['nif', 'nome']);
     if (papel === 'tecnico' && String(atual.valor || '') !== '') campos = campos.filter(k => k !== 'valor' && k !== 'material'); /* o técnico só põe o valor uma vez */
     // "Por pagar": só a Mariana ou o Alex (admin) marcam como pago
@@ -530,7 +530,7 @@ function comissaoSrv_(t) { if (String(t.data) > '2026-12-04') return 0; /* a equ
   const base = Math.max(0, (Number(t.valor)||0) - (Number(t.material)||0));
   const tot = t.estado === 'Orçamento recusado' ? base * 0.5 /* taxa: metade, dividida entre os técnicos */ : tecs.reduce((s, n) => s + base * COMISSAO_SRV[n], 0);
   return Math.round(tot*100)/100; }
-function parteEmpresa_(t) { const v = Number(t.valor) || 0; if (t.origem !== 'Trabalho repassado') return Math.round(v*100)/100; return Math.round((v - comissaoSrv_(t)) / 2 * 100) / 100; }
+function parteEmpresa_(t) { if (/^Repassado: /.test(String(t.tecnico || '')) && String(t.minhaParte || '').trim() !== '') return Math.round((Number(String(t.minhaParte).replace(',', '.')) || 0) * 100) / 100; /* repassado: só a minha parte entra nas finanças */ const v = Number(t.valor) || 0; if (t.origem !== 'Trabalho repassado') return Math.round(v*100)/100; return Math.round((v - comissaoSrv_(t)) / 2 * 100) / 100; }
 
 function financaAutoMovimento_(t) {
 const deveExistir = t.estado === 'Concluído' && t.pagamento && t.pagamento !== 'Por pagar' && t.valor !== '' && Number(t.valor) > 0;

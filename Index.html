@@ -275,6 +275,7 @@ return `<div class="card job" onclick="editar('${j.id}')">
 <div class="m">${esc(j.servico||'')}${j.tecnico?' · 👷 '+esc(j.tecnico):''}${PAPEL==='admin'&&j.origem?' · 📣 '+esc(j.origem):''}${PAPEL==='admin'&&entregarDe(j)?' · 🤝 entregar '+eur(entregarDe(j)):''}</div>
 ${j.morada?`<div class="m">${esc(j.morada)}</div>`:''}
 ${PAPEL==='admin' && j.criado ? `<div class="m" style="font-size:12px">🕒 Marcado em ${esc(String(j.criado).slice(8,10))}/${esc(String(j.criado).slice(5,7))} às ${esc(String(j.criado).slice(11,16))}</div>` : ''}
+${PAPEL==='admin' && /^Repassado: /.test(j.tecnico||'') && j.minhaParte!=='' && j.minhaParte!=null ? `<div class="m" style="font-size:12px">🔁 ${esc(j.tecnico)} · tu recebes ${eur(Number(j.minhaParte))}</div>` : ''}
 ${fechado(j)&&j.valor!==''&&j.valor!=null?`<div class="m"><b style="color:var(--tx)">${eur(totalDe(j))}</b>${j.fatura==='Sim'?` <span style="font-size:12px">(${eur(j.valor)} + IVA ${eur(ivaDe(j))})</span> · 🧾 Fatura`:''}${j.pagamento&&j.pagamento!=='Por pagar'?'· '+esc(j.pagamento):''}</div>`:''}
 ${j.estado==='Orçamento dado'&&(j.orcamentos||[]).length?`<div class="m">💬 ${j.orcamentos.length>1?j.orcamentos.length+' orçamentos':'Orçamento'}: ${j.orcamentos.map(o=>`${o.d?esc(o.d)+' ':''}<b style="color:var(--tx)">${eur(o.v)}</b>`).join(' · ')}</div>`:''}
     ${porPagar?`<div class="m" style="color:var(--av);font-weight:600">⏳ Por pagar — o cliente paga depois</div>`:''}
@@ -314,7 +315,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 35 · 04/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 36 · 04/12</div>';
 }
 
 /* ---------- formulário ---------- */
@@ -479,7 +480,7 @@ $('#app').innerHTML = `<div class="card">
 <div><label>Hora</label><input id="f_hora" type="time" value="${esc(j.hora)}"></div></div>
 <button type="button" class="addorc" style="margin-top:6px" onclick="agoraJa()">⚡ Imediato (agora)</button>
 <div class="row"><div><label>Duração</label><select id="f_duracao">${[30,60,90,120,180,240].map(m=>`<option value="${m}" ${String(m)===String(j.duracao||60)?'selected':''}>${m<60?m+' min':(m/60)+' h'}</option>`).join('')}</select></div>
-<div><label>Técnico</label><select id="f_tecnico" onchange="$('#boxRep').style.display=this.value==='__rep'?'block':'none'"><option value="">— Qualquer um —</option>${[...new Set(EQUIPAS.concat(TRAB).concat(j.tecnico && !/^Repassado: /.test(j.tecnico)?[j.tecnico]:[]))].map(n=>`<option ${n===j.tecnico?'selected':''}>${esc(n)}</option>`).join('')}<option value="__rep" ${/^Repassado: /.test(j.tecnico||'')?'selected':''}>🔁 Trabalho repassado (escrever nome)</option></select><div id="boxRep" style="display:${/^Repassado: /.test(j.tecnico||'')?'block':'none'}"><label>Repassado a quem?</label><input id="f_repassado" placeholder="Nome da pessoa" value="${esc(String(j.tecnico||'').replace(/^Repassado: /,''))}"></div></div></div>
+<div><label>Técnico</label><select id="f_tecnico" onchange="$('#boxRep').style.display=this.value==='__rep'?'block':'none'"><option value="">— Qualquer um —</option>${[...new Set(EQUIPAS.concat(TRAB).concat(j.tecnico && !/^Repassado: /.test(j.tecnico)?[j.tecnico]:[]))].map(n=>`<option ${n===j.tecnico?'selected':''}>${esc(n)}</option>`).join('')}<option value="__rep" ${/^Repassado: /.test(j.tecnico||'')?'selected':''}>🔁 Trabalho repassado (escrever nome)</option></select><div id="boxRep" style="display:${/^Repassado: /.test(j.tecnico||'')?'block':'none'}"><label>Repassado a quem?</label><input id="f_repassado" placeholder="Nome da pessoa" value="${esc(String(j.tecnico||'').replace(/^Repassado: /,''))}"><label>💶 Valor que eu recebo (€)</label><input id="f_minhaParte" inputmode="decimal" placeholder="Só esta parte entra nas Finanças" value="${esc(j.minhaParte==null?'':String(j.minhaParte))}"><div class="m">O resto do valor fica só guardado: é de quem fez o trabalho (não conta como gasto nem como lucro).</div></div></div></div>
 
 <label>📣 De onde veio o trabalho</label>
 <select id="f_origem"><option value="">—</option>${['Silva Desentupimentos','a.DesentopPT','Cartão','Dreno Desentope','Desentupimento de Esgoto PT','OLX','Trabalho repassado'].concat(j.origem && !['Silva Desentupimentos','a.DesentopPT','Cartão','Dreno Desentope','Desentupimento de Esgoto PT','OLX','Trabalho repassado'].includes(j.origem) ? [j.origem] : []).map(o=>`<option ${o===j.origem?'selected':''}>${esc(o)}</option>`).join('')}</select>
@@ -571,6 +572,7 @@ if (!nifValido(d.nif)) return toast('Contribuinte inválido — confirme os 9 d�
 if (!d.nome) return toast('Falta o nome completo para a fatura');
 }
 if (PAPEL === 'tecnico' && $('#f_tecnico')) d.tecnico = g('tecnico');
+  if (PAPEL !== 'tecnico' && $('#f_minhaParte')) d.minhaParte = /^Repassado: /.test(g('tecnico')||'') ? String($('#f_minhaParte').value||'').replace(',','.').trim() : '';
 if (PAPEL !== 'tecnico') Object.assign(d, { origem:g('origem'), data:g('data'), hora:g('hora'), duracao:g('duracao'), tecnico:g('tecnico'),
 nif:g('nif'), nome:g('nome'), morada:g('morada'), telefone:g('telefone'), servico:g('servico') });
 if (PAPEL !== 'tecnico'){
