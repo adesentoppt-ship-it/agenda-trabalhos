@@ -526,7 +526,7 @@ function pascoaSrv_(y) { const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b
 function feriadoSrv_(ds) { const y = +ds.slice(0,4), p = pascoaSrv_(y), f = n => new Date(p + n*864e5).toISOString().slice(0,10);
   return ['01-01','04-25','05-01','06-10','08-15','10-05','11-01','12-01','12-08','12-25'].map(x => y+'-'+x).concat([f(-2), f(0), f(60)]).indexOf(ds) >= 0; }
 function foraHorasSrv_(t) { if (!t.data) return false; const dow = new Date(t.data+'T12:00:00Z').getUTCDay(); if (dow===0 || dow===6 || feriadoSrv_(t.data)) return true; const hh = parseInt(String(t.hora||'12'),10); return hh < 8 || hh >= 17; }
-function comissaoSrv_(t) { const tecs = tecs_(t.tecnico).filter(n => COMISSAO_SRV[n]); if (!tecs.length || !foraHorasSrv_(t)) return 0;
+function comissaoSrv_(t) { if (String(t.data) > '2026-12-04') return 0; /* a equipa saiu */ const tecs = tecs_(t.tecnico).filter(n => COMISSAO_SRV[n]); if (!tecs.length || !foraHorasSrv_(t)) return 0;
   const base = Math.max(0, (Number(t.valor)||0) - (Number(t.material)||0));
   const tot = t.estado === 'Orçamento recusado' ? base * 0.5 /* taxa: metade, dividida entre os técnicos */ : tecs.reduce((s, n) => s + base * COMISSAO_SRV[n], 0);
   return Math.round(tot*100)/100; }
@@ -727,7 +727,7 @@ if (/ \(salário\)$/.test(row[1])) marcarFaltas_(row[1].replace(' (salário)', '
 }
 /* ---------- LEMBRETE DE FATURAS: 24h depois de concluído, 1 vez por dia, até carregar em "Fatura feita" ---------- */
 /* ---------- SALÁRIOS: lembrete no dia do pagamento (e nos dias seguintes) até marcar como pago ---------- */
-const SALARIOS = [{ nome: 'Lucas', valor: 920, dia: 16 }];
+const SALARIOS = [{ nome: 'Lucas', valor: 920, dia: 16, ate: '2026-11' }]; /* último salário: novembro */
 /* ---------- FALTAS: descontadas no próximo salário (valor/hora = salário × 12 ÷ 52 ÷ horas semanais) ---------- */
 const HORAS_SEMANA = 40;
 const TIPOS_FALTA = { 'Injustificada': true, 'Justificada sem pagamento': true, 'Justificada paga': false };
@@ -800,7 +800,7 @@ function lembrarSalario_() {
   const hh = Number(F('H')); if (hh < 9 || hh >= 21) return;
   const props = PropertiesService.getScriptProperties();
   SALARIOS.forEach(s => {
-    if (Number(F('d')) < s.dia) return;
+if (Number(F('d')) < s.dia || (s.ate && F('yyyy-MM') > s.ate)) return;
     const chave = F('yyyy-MM') + '-' + String(s.dia).padStart(2, '0');
     if (comissoes_().some(c => c.semana === chave && c.tecnico === s.nome + ' (salário)')) return;
     const k = 'sal_' + s.nome + '_' + F('yyyy-MM-dd'); if (props.getProperty(k)) return; props.setProperty(k, '1');
