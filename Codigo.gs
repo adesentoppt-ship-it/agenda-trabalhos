@@ -13,7 +13,7 @@ const ALARMES_MIN = [60, 15]; // avisos antes do trabalho (minutos)
 const FOLHA = 'Trabalhos';
 const COLS = ['id', 'data', 'hora', 'duracao', 'nome', 'nif', 'morada', 'telefone',
 'servico', 'tecnico', 'estado', 'valor', 'pagamento', 'notas',
-'eventoId', 'criado', 'atualizado', 'fatura', 'lembrado', 'iva', 'total', 'orcamento','fotos', 'pagoEm', 'origem', 'material', 'concluidoEm','faturaFeita', 'faturaAviso', 'minhaParte'];
+'eventoId', 'criado', 'atualizado', 'fatura', 'lembrado', 'iva', 'total', 'orcamento','fotos', 'pagoEm', 'origem', 'material', 'concluidoEm','faturaFeita','faturaAviso', 'minhaParte', 'repToken', 'repTel', 'repResp'];
 const IVA_TAXA = 0.23;
 
 function doGet() {
@@ -29,7 +29,7 @@ function doPost(e) {
 let out;
 try {
 const b = JSON.parse(e.postData.contents);
-out = { ok: true, r: api(b.pin, b.acao, b.dados || {}) };
+out = { ok: true, r: /^rep_(ver|responder)$/.test(b.acao) ? repPublico_(b.acao, b.dados || {}) : api(b.pin, b.acao, b.dados || {}) }; /* rep_: link do técnico de fora, sem PIN */
 } catch (err) {
 out = { ok: false, erro: err.message };
 }
@@ -45,6 +45,7 @@ const podeFinancas = papel === 'admin' || !!u.financas;
 switch (acao) {
 case 'entrar': return { papel: papel, nome: u.nome, financas: podeFinancas, trabalhadores: trabalhadores_(), jobs: visiveis_(u, listar_()) };
 case 'listar': return visiveis_(u, listar_());
+    case 'rep_link': if (papel !== 'admin') throw new Error('Só o dono pode enviar'); return repLink_(dados);
 case 'guardar': return visiveis_(u, guardar_(dados, u));
     case 'foto': return visiveis_(u, addFoto_(dados, u));      // juntar foto (fica no Google Drive)
     case 'verfoto': return verFoto_(dados, u);
@@ -87,7 +88,7 @@ function admins_() { return UTILIZADORES.filter(x => x.papel === 'admin').map(x 
 /* Um técnico só vê os trabalhos dele e os que ainda não têm técnico */
 function visiveis_(u, jobs) {
 // o técnico não vê de onde veio o trabalho (origem)
-  return u.papel === 'admin' ? jobs : jobs.filter(j => !j.tecnico || tecs_(j.tecnico).includes(u.nome)).map(j => { const o = Object.assign({}, j);delete o.origem; o.temValor = !(j.valor === '' || j.valor == null); ['valor', 'iva', 'total', 'material'].forEach(k => delete o[k]); return o; /* o técnico não vê valores */ });
+  return u.papel === 'admin' ? jobs : jobs.filter(j => !j.tecnico || tecs_(j.tecnico).includes(u.nome)).map(j => { const o = Object.assign({}, j);delete o.origem; o.temValor = !(j.valor === '' || j.valor == null);['valor', 'iva', 'total', 'material', 'repToken', 'repTel', 'repResp'].forEach(k => delete o[k]); return o; /* o técnico não vê valores */ });
 }
 
 /* ---------- folha ---------- */
@@ -167,7 +168,7 @@ if (papel === 'tecnico' && linha < 0) throw new Error('Só o dono pode criar tra
 let campos = papel === 'tecnico'
 ? ['estado', 'valor', 'pagamento', 'notas', 'fatura', 'material']
 : ['data', 'hora', 'duracao', 'nome', 'nif', 'morada', 'telefone', 'servico',
-'tecnico', 'estado', 'valor', 'pagamento', 'notas', 'fatura', 'pagoEm', 'origem', 'material', 'faturaFeita', 'minhaParte'];
+'tecnico', 'estado', 'valor', 'pagamento', 'notas', 'fatura', 'pagoEm', 'origem', 'material','faturaFeita', 'minhaParte', 'repTel'];
 if (papel === 'tecnico' && d.fatura === 'Sim') campos = campos.concat(['nif', 'nome']);
     if (papel === 'tecnico' && String(atual.valor || '') !== '') campos = campos.filter(k => k !== 'valor' && k !== 'material'); /* o técnico só põe o valor uma vez */
     // "Por pagar": só a Mariana ou o Alex (admin) marcam como pago
@@ -856,4 +857,43 @@ UrlFetchApp.getRequest('https://www.google.com'); // pede autorização para env
 if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'lembretes'))
 ScriptApp.newTrigger('lembretes').timeBased().everyMinutes(10).create();
 Logger.log('Pronto! Agora faça Implementar > Nova implementação.');
+}
+
+/* ---------- Trabalho repassado: link para o técnico de fora (sem PIN) ---------- */
+function repLink_(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = folha_(), linha = linhaDe_(sh, String(d.id || ''));
+    if (linha < 0) throw new Error('Guarda o trabalho primeiro');
+    const ci = c => COLS.indexOf(c) + 1;
+    let tok = String(sh.getRange(linha, ci('repToken')).getDisplayValue() || '');
+    if (!/^r[0-9a-f]{19}$/.test(tok)) { tok = 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 19); sh.getRange(linha, ci('repToken')).setNumberFormat('@').setValue(tok); }
+    if (d.repTel !== undefined) sh.getRange(linha, ci('repTel')).setNumberFormat('@').setValue(String(d.repTel).replace(/\D/g, ''));
+    return { token: tok };
+  } finally { lock.releaseLock(); }
+}
+
+function repPublico_(acao, d) {
+  const tok = String(d.t || '');
+  if (!/^r[0-9a-f]{19}$/.test(tok)) throw new Error('Link inválido');
+  const j = listar_().find(x => String(x.repToken) === tok);
+  if (!j || !/^Repassado: /.test(String(j.tecnico || ''))) throw new Error('Este link já não é válido');
+  if (acao === 'rep_responder') {
+    const sim = v => v === 'Sim' ? 'Sim' : v === 'Não' ? 'Não' : '';
+    const r = { aceite: sim(d.aceite), concluido: sim(d.concluido), fatura: sim(d.fatura), feito: String(d.feito || '').slice(0, 1500),
+      valor: String(d.valor || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 10),
+      em: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') };
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try { const sh = folha_(), linha = linhaDe_(sh, j.id); sh.getRange(linha, COLS.indexOf('repResp') + 1).setNumberFormat('@').setValue(JSON.stringify(r)); }
+    finally { lock.releaseLock(); }
+    j.repResp = JSON.stringify(r);
+    try {
+      const quem = String(j.tecnico).replace(/^Repassado: /, '');
+      const admins = UTILIZADORES.filter(x => x.papel === 'admin').map(x => x.nome);
+      notificar_(admins, '🔁 ' + quem + ' respondeu', j.nome + ' · ' + (r.aceite === 'Não' ? 'cliente não aceitou' : r.concluido === 'Sim' ? 'concluído' : 'ainda não concluído') + (r.valor ? ' · ' + r.valor + ' €' : ''));
+    } catch (e) { }
+  }
+  let resp = {}; try { resp = j.repResp ? JSON.parse(j.repResp) : {}; } catch (e) { }
+  return { data: j.data, hora: j.hora, nome: j.nome, telefone: j.telefone, morada: j.morada, servico: j.servico, notas: j.notas,
+    tecnico: String(j.tecnico || '').replace(/^Repassado: /, ''), resp: resp };
 }
