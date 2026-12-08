@@ -146,6 +146,23 @@ const totalDe = j => r2((Number(j.valor)||0) + ivaDe(j));
 /* ---------- Reparação/desentupimento por técnico de fora: a minha parte = metade de (valor - material), se não escrever outra ---------- */
 function minhaParteDe(j){ if (String(j.minhaParte ?? '').trim() !== '') return Number(String(j.minhaParte).replace(',', '.')) || 0; if (/^Externo: /.test(j.tecnico || '') && j.valor !== '' && j.valor != null) return Math.round(Math.max(0, (Number(j.valor) || 0) - (Number(j.material) || 0)) / 2 * 100) / 100; return null; }
 
+/* ---------- Técnicos de fora (lista só no Apps Script, ficheiro Tecnicos.gs; só o admin recebe) ---------- */
+var FORA = [];
+function foraSelect(j){
+  if (!FORA || !FORA.length) return '';
+  const nomeAtual = String(j.tecnico || '').replace(/^(Repassado|Externo): /, '');
+  const grupos = [...new Set(FORA.map(t => t.tipo || 'Outros'))];
+  return '<label>👷 Escolher técnico da lista</label><select id="f_fora" onchange="escolherFora(this.value)"><option value="">— escolher —</option>'
+    + grupos.map(gr => '<optgroup label="' + esc(gr) + '">' + FORA.map((t, i) => (t.tipo || 'Outros') === gr ? '<option value="' + i + '"' + (t.nome === nomeAtual ? ' selected' : '') + '>' + esc(t.nome) + '</option>' : '').join('') + '</optgroup>').join('')
+    + '</select>';
+}
+function escolherFora(i){
+  const t = FORA[Number(i)]; if (!t || i === '') return;
+  if ($('#f_repassado')) $('#f_repassado').value = t.nome;
+  if ($('#f_repTel')) $('#f_repTel').value = t.tel || '';
+  const s = $('#f_tecnico'); if (s && s.value !== '__rep') s.value = '__ext';
+}
+
 /* ---------- Trabalho repassado: enviar ao técnico pelo WhatsApp ---------- */
 function repResp(j){ try { return j.repResp ? JSON.parse(j.repResp) : null; } catch(e){ return null; } }
 function repRespHtml(j){
@@ -155,7 +172,7 @@ function repRespHtml(j){
   return '<div class="m" style="font-size:12px;border-left:3px solid #f5a524;padding-left:6px;margin-top:4px">🔁 Resposta de ' + esc(String(j.tecnico||'').replace(/^(Repassado|Externo): /,'')) + ' (' + esc(r.em.slice(8,10) + '/' + r.em.slice(5,7) + ' ' + r.em.slice(11,16)) + '): aceitou ' + s(r.aceite) + ' · concluído ' + s(r.concluido) + ' · fatura ' + s(r.fatura) +(r.valor ? ' · cobrou ' + esc(r.valor) + ' €' : '') + (r.material ? ' · material ' + esc(r.material) + ' €' : '') + (r.feito ? '<br>🛠️ ' + esc(r.feito) : '') + '</div>';
 }
 function repBox(j){
-  return '<label>📱 Telemóvel do técnico (WhatsApp)</label><input id="f_repTel" inputmode="tel" placeholder="9 dígitos" value="' + esc(j.repTel || '') + '">'
+return foraSelect(j) + '<label>📱 Telemóvel do técnico (WhatsApp)</label><input id="f_repTel" inputmode="tel" placeholder="9 dígitos" value="' + esc(j.repTel || '') + '">'
     + (j.id ? '<button type="button" class="btn" style="margin-top:8px;background:#25d366;color:#fff;width:100%" onclick="enviarRep(\'' + esc(j.id) + '\')">📤 Enviar trabalho ao técnico (WhatsApp)</button>' : '<div class="m">Guarda o trabalho primeiro; depois aparece o botão para enviar ao técnico.</div>')
     + repRespHtml(j);
 }
@@ -260,7 +277,7 @@ const temCache = cache && cache.pin === PIN;
 if (temCache){ PAPEL = cache.papel; NOME = cache.nome || ''; TRAB = cache.trab || []; JOBS = cache.jobs || []; PODE_FINANCAS = !!cache.financas; mostrarApp(); ir('agenda'); } // mostra logo o que já tinha
 try {
 const r = await call('entrar', {}, temCache);
-PAPEL = r.papel; NOME = r.nome || ''; TRAB = r.trabalhadores || []; PODE_FINANCAS = !!r.financas; setJobs(r.jobs);
+PAPEL = r.papel; NOME = r.nome || '';TRAB = r.trabalhadores || []; FORA = r.fora || []; PODE_FINANCAS = !!r.financas; setJobs(r.jobs);
 try { localStorage.setItem('pin', PIN); } catch(e){}
 renovarSub();
 mostrarApp();
@@ -348,7 +365,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 38 · 08/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 39 · 08/12</div>';
 }
 
 /* ---------- formulário ---------- */

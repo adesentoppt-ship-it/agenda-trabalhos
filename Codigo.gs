@@ -43,7 +43,7 @@ if (!u) throw new Error('PIN errado');
 const papel = u.papel;
 const podeFinancas = papel === 'admin' || !!u.financas;
 switch (acao) {
-case 'entrar': return { papel: papel, nome: u.nome, financas: podeFinancas, trabalhadores: trabalhadores_(), jobs: visiveis_(u, listar_()) };
+case 'entrar': return { fora: papel === 'admin' && typeof TECNICOS_FORA !== 'undefined' ? TECNICOS_FORA : [], papel: papel, nome: u.nome, financas: podeFinancas, trabalhadores: trabalhadores_(), jobs: visiveis_(u, listar_()) };
 case 'listar': return visiveis_(u, listar_());
     case 'rep_link': if (papel !== 'admin') throw new Error('Só o dono pode enviar'); return repLink_(dados);
 case 'guardar': return visiveis_(u, guardar_(dados, u));
