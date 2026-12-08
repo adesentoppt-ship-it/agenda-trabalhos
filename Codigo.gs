@@ -531,7 +531,7 @@ function comissaoSrv_(t) { if (String(t.data) > '2026-12-04') return 0; /* a equ
   const base = Math.max(0, (Number(t.valor)||0) - (Number(t.material)||0));
   const tot = t.estado === 'Orçamento recusado' ? base * 0.5 /* taxa: metade, dividida entre os técnicos */ : tecs.reduce((s, n) => s + base * COMISSAO_SRV[n], 0);
   return Math.round(tot*100)/100; }
-function parteEmpresa_(t) { if (/^Repassado: /.test(String(t.tecnico || '')) && String(t.minhaParte || '').trim() !== '') return Math.round((Number(String(t.minhaParte).replace(',', '.')) || 0) * 100) / 100; /* repassado: só a minha parte entra nas finanças */ const v = Number(t.valor) || 0; if (t.origem !== 'Trabalho repassado') return Math.round(v*100)/100; return Math.round((v - comissaoSrv_(t)) / 2 * 100) / 100; }
+function parteEmpresa_(t) { if (/^(Repassado|Externo): /.test(String(t.tecnico || '')) && String(t.minhaParte || '').trim() !== '') return Math.round((Number(String(t.minhaParte).replace(',', '.')) || 0) * 100) / 100;/* repassado: só a minha parte entra nas finanças */ if (/^Externo: /.test(String(t.tecnico || ''))) return Math.round(Math.max(0, (Number(t.valor) || 0) - (Number(String(t.material || '').replace(',', '.')) || 0)) / 2 * 100) / 100; /* reparação/desentupimento por técnico de fora: metade de (valor - material) */ const v = Number(t.valor) || 0; if (t.origem !== 'Trabalho repassado') return Math.round(v*100)/100; return Math.round((v - comissaoSrv_(t)) / 2 * 100) / 100; }
 
 function financaAutoMovimento_(t) {
 const deveExistir = t.estado === 'Concluído' && t.pagamento && t.pagamento !== 'Por pagar' && t.valor !== '' && Number(t.valor) > 0;
@@ -877,23 +877,23 @@ function repPublico_(acao, d) {
   const tok = String(d.t || '');
   if (!/^r[0-9a-f]{19}$/.test(tok)) throw new Error('Link inválido');
   const j = listar_().find(x => String(x.repToken) === tok);
-  if (!j || !/^Repassado: /.test(String(j.tecnico || ''))) throw new Error('Este link já não é válido');
+  if (!j || !/^(Repassado|Externo): /.test(String(j.tecnico || ''))) throw new Error('Este link já não é válido');
   if (acao === 'rep_responder') {
     const sim = v => v === 'Sim' ? 'Sim' : v === 'Não' ? 'Não' : '';
     const r = { aceite: sim(d.aceite), concluido: sim(d.concluido), fatura: sim(d.fatura), feito: String(d.feito || '').slice(0, 1500),
-      valor: String(d.valor || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 10),
+valor: String(d.valor || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 10), material: String(d.material || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 10),
       em: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try { const sh = folha_(), linha = linhaDe_(sh, j.id); sh.getRange(linha, COLS.indexOf('repResp') + 1).setNumberFormat('@').setValue(JSON.stringify(r)); }
     finally { lock.releaseLock(); }
     j.repResp = JSON.stringify(r);
     try {
-      const quem = String(j.tecnico).replace(/^Repassado: /, '');
+      const quem = String(j.tecnico).replace(/^(Repassado|Externo): /, '');
       const admins = UTILIZADORES.filter(x => x.papel === 'admin').map(x => x.nome);
       notificar_(admins, '🔁 ' + quem + ' respondeu', j.nome + ' · ' + (r.aceite === 'Não' ? 'cliente não aceitou' : r.concluido === 'Sim' ? 'concluído' : 'ainda não concluído') + (r.valor ? ' · ' + r.valor + ' €' : ''));
     } catch (e) { }
   }
   let resp = {}; try { resp = j.repResp ? JSON.parse(j.repResp) : {}; } catch (e) { }
   return { data: j.data, hora: j.hora, nome: j.nome, telefone: j.telefone, morada: j.morada, servico: j.servico, notas: j.notas,
-    tecnico: String(j.tecnico || '').replace(/^Repassado: /, ''), resp: resp };
+    tecnico: String(j.tecnico || '').replace(/^(Repassado|Externo): /, ''), resp: resp };
 }

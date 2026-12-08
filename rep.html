@@ -70,6 +70,7 @@ function mostra(j) {
    <label>Com fatura?</label>${sn('fatura')}
    <label>Trabalho concluído?</label>${sn('concluido')}
    <label>Valor cobrado ao cliente (€) <span class="m">(opcional)</span></label><input id="valor" inputmode="decimal" value="${esc(r.valor || '')}">
+   <label>Material que gastaste (€) <span class="m">(se houver)</span></label><input id="material" inputmode="decimal" value="${esc(r.material || '')}">
    <button class="btn" id="bEnv" onclick="enviar()">Enviar</button>
    <div id="res">${r.em ? `<div class="ok">✅ Já enviado em ${esc(r.em.slice(8, 10) + '/' + r.em.slice(5, 7) + ' às ' + r.em.slice(11, 16))}. Podes corrigir e enviar outra vez.</div>` : ''}</div>
   </div>`;
@@ -79,7 +80,7 @@ async function enviar() {
   if (R.aceite === 'Sim' && !R.concluido) return alert('Diz se o trabalho ficou concluído.');
   const b = $('#bEnv'); b.disabled = true; b.textContent = 'A enviar…';
   try {
-    const j = await api('rep_responder', { aceite: R.aceite, concluido: R.concluido, fatura: R.fatura, feito: $('#feito').value.trim(), valor: $('#valor').value.trim() });
+    const j = await api('rep_responder', { aceite: R.aceite, concluido: R.concluido, fatura: R.fatura, feito: $('#feito').value.trim(), valor: $('#valor').value.trim(), material: $('#material').value.trim() });
     mostra(j); $('#res').innerHTML = '<div class="ok">✅ Enviado. Obrigado!</div>'; window.scrollTo(0, document.body.scrollHeight);
   } catch (e) { alert(e.message); b.disabled = false; b.textContent = 'Enviar'; }
 }
