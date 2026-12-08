@@ -16,7 +16,8 @@ const COLS = ['id', 'data', 'hora', 'duracao', 'nome', 'nif', 'morada', 'telefon
 'eventoId', 'criado', 'atualizado', 'fatura', 'lembrado', 'iva', 'total', 'orcamento','fotos', 'pagoEm', 'origem', 'material', 'concluidoEm','faturaFeita','faturaAviso', 'minhaParte', 'repToken', 'repTel', 'repResp'];
 const IVA_TAXA = 0.23;
 
-function doGet() {
+function doGet(e) {
+if (e && e.parameter && e.parameter.t) { const tpl = HtmlService.createTemplateFromFile('Rep'); tpl.t = /^r[0-9a-f]{19}$/.test(String(e.parameter.t)) ? String(e.parameter.t) : ''; return tpl.evaluate().setTitle('Trabalho').addMetaTag('viewport', 'width=device-width, initial-scale=1'); } /* link do técnico de fora (página Rep.html, sem PIN) */
 return HtmlService.createHtmlOutputFromFile('Index')
 .setTitle('Agenda de Trabalhos')
 .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
@@ -897,3 +898,7 @@ valor: String(d.valor || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 
   return { data: j.data, hora: j.hora, nome: j.nome, telefone: j.telefone, morada: j.morada, servico: j.servico, notas: j.notas,
     tecnico: String(j.tecnico || '').replace(/^(Repassado|Externo): /, ''), resp: resp };
 }
+
+/* Chamadas da página Rep.html (google.script.run) */
+function repVer(t) { return repPublico_('rep_ver', { t: t }); }
+function repResponder(d) { return repPublico_('rep_responder', d || {}); }

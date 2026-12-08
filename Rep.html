@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trabalho</title>
+<style>
+:root{--az:#0b5cab;--bg:#f3f5f8;--tx:#1b1f24;--m:#5f6b78}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--az);color:#fff;padding:14px 16px;font-weight:800;font-size:18px}
+main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
+.card{background:#fff;border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.m{color:var(--m);font-size:14px}
+h2{margin:0 0 6px;font-size:19px}
+.lin{margin:6px 0}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts a{flex:1;min-width:120px;text-align:center;text-decoration:none;background:#eef3fa;color:var(--az);border-radius:10px;padding:10px 6px;font-weight:600}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.sn{display:flex;gap:8px}
+.sn button{flex:1;padding:12px;border-radius:10px;border:2px solid #d4dbe3;background:#fff;font-size:16px;font-weight:600;color:var(--tx)}
+.sn button.on.s{border-color:#1a9b4b;background:#e6f6ec;color:#11713a}
+.sn button.on.n{border-color:#c62828;background:#fdecec;color:#a31f1f}
+textarea,input{width:100%;padding:12px;border:1px solid #cfd6de;border-radius:10px;font:inherit}
+textarea{min-height:90px}
+.btn{width:100%;margin-top:18px;padding:15px;border:0;border-radius:12px;background:var(--az);color:#fff;font-size:17px;font-weight:800}
+.ok{background:#e6f6ec;color:#11713a;border-radius:12px;padding:12px 14px;margin-top:12px;font-weight:600}
+.err{background:#fdecec;color:#a31f1f;border-radius:12px;padding:12px 14px}
+</style>
+</head>
+<body>
+<header>🔧 Trabalho para ti</header>
+<main id="main"><div class="card m">A carregar…</div></main>
+<script>
+const TOK = <?!= JSON.stringify(t) ?>;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const R = {};
+function api(acao, dados) {
+  return new Promise((ok, ko) => {
+    const run = google.script.run.withSuccessHandler(ok).withFailureHandler(e => ko(new Error((e && e.message) || 'Erro')));
+    if (acao === 'rep_ver') run.repVer(TOK); else run.repResponder(Object.assign({ t: TOK }, dados || {}));
+  });
+}
+function sn(k) {
+  return `<div class="sn" id="sn_${k}"><button class="s ${R[k] === 'Sim' ? 'on' : ''}" onclick="marca('${k}','Sim')">Sim</button><button class="n ${R[k] === 'Não' ? 'on' : ''}" onclick="marca('${k}','Não')">Não</button></div>`;
+}
+function marca(k, v) { R[k] = v; $('#sn_' + k).outerHTML = sn(k); }
+function mostra(j) {
+  const r = j.resp || {};
+  ['aceite', 'concluido', 'fatura'].forEach(k => R[k] = r[k] || '');
+  const tel = String(j.telefone || '').replace(/\D/g, '');
+  const dia = j.data ? j.data.slice(8, 10) + '/' + j.data.slice(5, 7) + '/' + j.data.slice(0, 4) : '';
+  $('#main').innerHTML = `
+  <div class="card"><h2>${esc(j.servico || 'Trabalho')}</h2>
+   ${j.tecnico ? `<div class="m">Olá ${esc(j.tecnico)} 👋</div>` : ''}
+   <div class="lin">📅 <b>${esc(dia)}</b>${j.hora ? ' às <b>' + esc(j.hora) + '</b>' : ''}</div>
+   <div class="lin">👤 ${esc(j.nome || '')}</div>
+   ${tel ? `<div class="lin">📞 <a href="tel:${tel}">${esc(j.telefone)}</a></div>` : ''}
+   ${j.morada ? `<div class="lin">📍 ${esc(j.morada)}</div>` : ''}
+   ${j.notas ? `<div class="lin m">📝 ${esc(j.notas)}</div>` : ''}
+   <div class="acts">${tel ? `<a href="tel:${tel}">📞 Ligar ao cliente</a>` : ''}${j.morada ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.morada)}" target="_blank">📍 Abrir no mapa</a>` : ''}</div>
+  </div>
+  <div class="card"><h2>Como correu?</h2>
+   <label>O cliente aceitou o trabalho?</label>${sn('aceite')}
+   <label>O que foi feito?</label><textarea id="feito" placeholder="Ex.: desentupida a sanita com máquina">${esc(r.feito || '')}</textarea>
+   <label>Com fatura?</label>${sn('fatura')}
+   <label>Trabalho concluído?</label>${sn('concluido')}
+   <label>Valor cobrado ao cliente (€) <span class="m">(opcional)</span></label><input id="valor" inputmode="decimal" value="${esc(r.valor || '')}">
+   <label>Material que gastaste (€) <span class="m">(se houver)</span></label><input id="material" inputmode="decimal" value="${esc(r.material || '')}">
+   <button class="btn" id="bEnv" onclick="enviar()">Enviar</button>
+   <div id="res">${r.em ? `<div class="ok">✅ Já enviado em ${esc(r.em.slice(8, 10) + '/' + r.em.slice(5, 7) + ' às ' + r.em.slice(11, 16))}. Podes corrigir e enviar outra vez.</div>` : ''}</div>
+  </div>`;
+}
+async function enviar() {
+  if (!R.aceite) return alert('Diz se o cliente aceitou o trabalho.');
+  if (R.aceite === 'Sim' && !R.concluido) return alert('Diz se o trabalho ficou concluído.');
+  const b = $('#bEnv'); b.disabled = true; b.textContent = 'A enviar…';
+  try {
+    const j = await api('rep_responder', { aceite: R.aceite, concluido: R.concluido, fatura: R.fatura, feito: $('#feito').value.trim(), valor: $('#valor').value.trim(), material: $('#material').value.trim() });
+    mostra(j); $('#res').innerHTML = '<div class="ok">✅ Enviado. Obrigado!</div>'; window.scrollTo(0, document.body.scrollHeight);
+  } catch (e) { alert(e.message); b.disabled = false; b.textContent = 'Enviar'; }
+}
+(async () => {
+  if (!TOK) { $('#main').innerHTML = '<div class="card err">Link inválido.</div>'; return; }
+  try { mostra(await api('rep_ver')); }
+  catch (e) { $('#main').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

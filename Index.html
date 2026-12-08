@@ -185,7 +185,7 @@ async function enviarRep(id){
   const w = window.open('', '_blank');
   let r; try { r = await call('rep_link', { id: id, repTel: tel }); } catch (e) { if (w) w.close(); return; }
   j.repToken = r.token; j.repTel = tel;
-  const link = 'https://adesentoppt-ship-it.github.io/agenda-trabalhos/rep.html?t=' + r.token;
+const link = String(API_URL || window.AGENDA_API_URL || '').replace(/[?#].*$/, '') + '?t=' + r.token;
   const dm = j.data ? j.data.slice(8,10) + '/' + j.data.slice(5,7) : '';
   const txt = 'Olá ' + nome + '! Tenho um trabalho para ti:\n📅 ' + dm + (j.hora ? ' às ' + j.hora : '') + '\n🔧 ' + (j.servico || 'Trabalho') + '\n👤 ' + (j.nome || '') + (j.telefone ? '\n📞 ' + j.telefone : '') + (j.morada ? '\n📍 ' + j.morada : '') + '\n\nNo fim, diz-me como correu neste link:\n' + link;
   const wa = 'https://wa.me/' + (tel.length === 9 ? '351' + tel : tel) + '?text=' + encodeURIComponent(txt);
@@ -365,7 +365,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 39 · 08/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 40 · 08/12</div>';
 }
 
 /* ---------- formulário ---------- */
