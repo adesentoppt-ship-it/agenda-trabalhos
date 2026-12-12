@@ -39,7 +39,9 @@ const R = {};
 function api(acao, dados) {
   return new Promise((ok, ko) => {
     const run = google.script.run.withSuccessHandler(ok).withFailureHandler(e => ko(new Error((e && e.message) || 'Erro')));
-    if (acao === 'rep_ver') run.repVer(TOK); else run.repResponder(Object.assign({ t: TOK }, dados || {}));
+    if (acao === 'rep_ver') run.repVer(TOK);
+    else if (acao === 'rep_marcar') run.repMarcar(Object.assign({ t: TOK }, dados || {}));
+    else run.repResponder(Object.assign({ t: TOK }, dados || {}));
   });
 }
 function sn(k) {
@@ -61,6 +63,12 @@ function mostra(j) {
    ${j.notas ? `<div class="lin m">📝 ${esc(j.notas)}</div>` : ''}
    <div class="acts">${tel ? `<a href="tel:${tel}">📞 Ligar ao cliente</a>` : ''}${j.morada ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.morada)}" target="_blank">📍 Abrir no mapa</a>` : ''}</div>
   </div>
+  <div class="card"><h2>📅 Marcar com o cliente</h2>
+   <div class="m">Liga ao cliente, combina o dia e a hora e guarda aqui.</div>
+   <div style="display:flex;gap:8px;margin-top:10px"><input id="mData" type="date" value="${esc(j.data || '')}"><input id="mHora" type="time" value="${esc(j.hora || '')}"></div>
+   <button class="btn" id="bMarcar" onclick="marcar()">Guardar dia e hora</button>
+   <div id="resM"></div>
+  </div>
   <div class="card"><h2>Como correu?</h2>
    <label>O cliente aceitou o trabalho?</label>${sn('aceite')}
    <label>O que foi feito?</label><textarea id="feito" placeholder="Ex.: desentupida a sanita com máquina">${esc(r.feito || '')}</textarea>
@@ -71,6 +79,16 @@ function mostra(j) {
    <button class="btn" id="bEnv" onclick="enviar()">Enviar</button>
    <div id="res">${r.em ? `<div class="ok">✅ Já enviado em ${esc(r.em.slice(8, 10) + '/' + r.em.slice(5, 7) + ' às ' + r.em.slice(11, 16))}. Podes corrigir e enviar outra vez.</div>` : ''}</div>
   </div>`;
+}
+async function marcar() {
+  const data = $('#mData').value, hora = $('#mHora').value;
+  if (!data || !hora) return alert('Escolhe o dia e a hora.');
+  const b = $('#bMarcar'); b.disabled = true; b.textContent = 'A guardar…';
+  try {
+    const j = await api('rep_marcar', { data, hora });
+    mostra(j);
+    $('#resM').innerHTML = '<div class="ok">✅ Marcado para ' + esc(data.slice(8, 10) + '/' + data.slice(5, 7)) + ' às ' + esc(hora) + '. Obrigado!</div>';
+  } catch (e) { alert(e.message); b.disabled = false; b.textContent = 'Guardar dia e hora'; }
 }
 async function enviar() {
   if (!R.aceite) return alert('Diz se o cliente aceitou o trabalho.');

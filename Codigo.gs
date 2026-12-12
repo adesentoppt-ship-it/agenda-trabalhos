@@ -914,3 +914,22 @@ function tirarAlarmesFuturos() {
   Logger.log('Alarmes tirados de ' + n + ' trabalhos');
   return n;
 }
+
+/* Página Rep.html: o técnico de fora marca o dia e a hora com o cliente */
+function repMarcar(d) {
+  d = d || {};
+  const tok = String(d.t || '');
+  if (!/^r[0-9a-f]{19}$/.test(tok)) throw new Error('Link inválido');
+  const data = String(d.data || ''), hora = String(d.hora || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora)) throw new Error('Escolhe o dia e a hora');
+  const j = listar_().find(x => String(x.repToken) === tok);
+  if (!j || !/^(Repassado|Externo): /.test(String(j.tecnico || ''))) throw new Error('Este link já não é válido');
+  if (j.estado === 'Concluído' || j.estado === 'Cancelado') throw new Error('Este trabalho já está fechado');
+  const quem = String(j.tecnico).replace(/^(Repassado|Externo): /, '');
+  guardar_({ id: j.id, data: data, hora: hora }, { papel: 'admin', nome: quem });
+  try {
+    const admins = UTILIZADORES.filter(x => x.papel === 'admin').map(x => x.nome);
+    notificar_(admins, '📅 ' + quem + ' marcou o trabalho', j.nome + ' · ' + data.slice(8, 10) + '/' + data.slice(5, 7) + ' às ' + hora);
+  } catch (e) { }
+  return repPublico_('rep_ver', { t: tok });
+}
