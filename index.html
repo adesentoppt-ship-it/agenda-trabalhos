@@ -163,6 +163,16 @@ function escolherFora(i){
   const s = $('#f_tecnico'); if (s && s.value !== '__rep') s.value = '__ext';
 }
 
+/* Cartão: Reparação / Desentupimento + nome do técnico de fora */
+function tecLabel(j){
+  const t = String(j.tecnico || ''), m = t.match(/^(Repassado|Externo): (.*)$/);
+  if (!m) return '👷 ' + esc(t);
+  if (m[1] === 'Repassado') return '🔁 Repassado · ' + esc(m[2]);
+  const f = (FORA || []).find(x => String(x.nome).toLowerCase() === m[2].trim().toLowerCase());
+  const tipo = f ? f.tipo : '';
+  return (tipo === 'Desentupimento' ? '🚽 Desentupimento' : tipo === 'Reparação' ? '🛠️ Reparação' : '🛠️ Técnico de fora') + ' · ' + esc(m[2]);
+}
+
 /* ---------- Trabalho repassado: enviar ao técnico pelo WhatsApp ---------- */
 function repResp(j){ try { return j.repResp ? JSON.parse(j.repResp) : null; } catch(e){ return null; } }
 function repRespHtml(j){
@@ -321,7 +331,7 @@ const map = j.morada ? `<a target="_blank" href="https://www.google.com/maps/sea
 return `<div class="card job" onclick="editar('${j.id}')">
 <div class="top"><span class="h">${esc(j.hora)} · ${esc(dataPT(j.data))}</span><span class="tag ${esc(j.estado)}">${esc(j.estado)}</span></div>
 <div class="n">${esc(j.nome)}</div>
-<div class="m">${esc(j.servico||'')}${j.tecnico?' · 👷 '+esc(j.tecnico):''}${PAPEL==='admin'&&j.origem?' · 📣 '+esc(j.origem):''}${PAPEL==='admin'&&entregarDe(j)?' · 🤝 entregar '+eur(entregarDe(j)):''}</div>
+<div class="m">${esc(j.servico||'')}${j.tecnico?' · '+tecLabel(j):''}${PAPEL==='admin'&&j.origem?' · 📣 '+esc(j.origem):''}${PAPEL==='admin'&&entregarDe(j)?' · 🤝 entregar '+eur(entregarDe(j)):''}</div>
 ${j.morada?`<div class="m">${esc(j.morada)}</div>`:''}
 ${PAPEL==='admin' && j.criado ? `<div class="m" style="font-size:12px">🕒 Marcado em ${esc(String(j.criado).slice(8,10))}/${esc(String(j.criado).slice(5,7))} às ${esc(String(j.criado).slice(11,16))}</div>` : ''}
 ${PAPEL==='admin' &&/^(Repassado|Externo): /.test(j.tecnico||'') && minhaParteDe(j)!==null ? `<div class="m" style="font-size:12px">🔁 ${esc(j.tecnico)} ·tu recebes ${eur(minhaParteDe(j))}</div>` : ''}
@@ -365,7 +375,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 40 · 08/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 41 · 12/12</div>';
 }
 
 /* ---------- formulário ---------- */

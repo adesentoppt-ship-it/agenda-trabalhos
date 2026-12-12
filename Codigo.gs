@@ -8,7 +8,7 @@
 * papel 'tecnico'-> vê os seus trabalhos e fecha-os (valor, pagamento, fatura)
 * faz: true -> um admin que também faz trabalhos (recebe os avisos de técnico)
 */
-const ALARMES_MIN = [60, 15]; // avisos antes do trabalho (minutos)
+const ALARMES_MIN = []; /* sem alarmes no calendário: só notificações do app (pedido do Alex, 12/12) */ // avisos antes do trabalho (minutos)
 
 const FOLHA = 'Trabalhos';
 const COLS = ['id', 'data', 'hora', 'duracao', 'nome', 'nif', 'morada', 'telefone',
@@ -902,3 +902,15 @@ valor: String(d.valor || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 
 /* Chamadas da página Rep.html (google.script.run) */
 function repVer(t) { return repPublico_('rep_ver', { t: t }); }
 function repResponder(d) { return repPublico_('rep_responder', d || {}); }
+
+/* Corre uma vez no editor: tira os alarmes do calendário dos trabalhos já marcados (de hoje em diante) */
+function tirarAlarmesFuturos() {
+  const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  let n = 0;
+  listar_().forEach(t => {
+    if (!t.eventoId || String(t.data) < hoje) return;
+    try { const ev = CalendarApp.getEventById(t.eventoId); if (ev) { ev.removeAllReminders(); n++; } } catch (e) { }
+  });
+  Logger.log('Alarmes tirados de ' + n + ' trabalhos');
+  return n;
+}
