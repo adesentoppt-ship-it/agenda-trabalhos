@@ -163,6 +163,33 @@ function escolherFora(i){
   const s = $('#f_tecnico'); if (s && s.value !== '__rep') s.value = '__ext';
 }
 
+/* Cartão: aviso de falta de valor + lembrar o técnico pelo WhatsApp */
+function faltaValor(j) {
+  if (!/^(Repassado|Externo): /.test(j.tecnico || '') || ['Cancelado', 'Orçamento recusado'].includes(j.estado)) return false;
+  if (!(j.valor === '' || j.valor == null)) return false;
+  if ((repResp(j) || {}).valor) return false;
+  const q = new Date(String(j.data) + 'T' + String(j.hora || '00:00').slice(0, 5) + ':00');
+  return !isNaN(q) && Date.now() - q.getTime() > 3 * 3600 * 1000;
+}
+function faltaValorHtml(j) {
+  if (!faltaValor(j)) return '';
+  return '<div class="m" style="font-size:12px;color:#c62828;margin-top:4px">⚠️ Falta o valor' + (j.repTel ? ' <button type="button" class="btn2" style="margin-left:6px;padding:4px 8px;font-size:12px" onclick="event.stopPropagation();lembrarRep(\'' + esc(j.id) + '\')">📲 Lembrar técnico</button>' : ' · abre o trabalho e escreve o telemóvel do técnico para o poderes lembrar') + '</div>';
+}
+async function lembrarRep(id) {
+  const j = (JOBS || []).find(x => x.id === id) || {};
+  const tel = String(j.repTel || '').replace(/\D/g, '');
+  if (tel.length < 9) { toast('Falta o telemóvel do técnico'); return; }
+  const w = window.open('', '_blank');
+  let tok = j.repToken;
+  if (!tok) { try { const r = await call('rep_link', { id: id, repTel: tel }); tok = r.token; j.repToken = tok; } catch (e) { if (w) w.close(); return; } }
+  const nome = String(j.tecnico).replace(/^(Repassado|Externo): /, '');
+  const link = String(API_URL || window.AGENDA_API_URL || '').replace(/[?#].*$/, '') + '?t=' + tok;
+  const dm = j.data ? j.data.slice(8, 10) + '/' + j.data.slice(5, 7) : '';
+  const txt = 'Olá ' + nome + '! Falta dizeres o valor do trabalho de ' + (j.nome || '') + (dm ? ' (' + dm + ')' : '') + '. Podes pôr aqui, por favor:\n' + link;
+  const wa = 'https://wa.me/' + (tel.length === 9 ? '351' + tel : tel) + '?text=' + encodeURIComponent(txt);
+  if (w) w.location.href = wa; else location.href = wa;
+}
+
 /* Cartão: Reparação / Desentupimento + nome do técnico de fora */
 function tecLabel(j){
   const t = String(j.tecnico || ''), m = t.match(/^(Repassado|Externo): (.*)$/);
@@ -336,6 +363,7 @@ ${j.morada?`<div class="m">${esc(j.morada)}</div>`:''}
 ${PAPEL==='admin' && j.criado ? `<div class="m" style="font-size:12px">🕒 Marcado em ${esc(String(j.criado).slice(8,10))}/${esc(String(j.criado).slice(5,7))} às ${esc(String(j.criado).slice(11,16))}</div>` : ''}
 ${PAPEL==='admin' &&/^(Repassado|Externo): /.test(j.tecnico||'') && minhaParteDe(j)!==null ? `<div class="m" style="font-size:12px">🔁 ${esc(j.tecnico)} ·tu recebes ${eur(minhaParteDe(j))}</div>` : ''}
 ${PAPEL==='admin' ? repRespHtml(j) : ''}
+${PAPEL==='admin' ? faltaValorHtml(j) : ''}
 ${fechado(j)&&j.valor!==''&&j.valor!=null?`<div class="m"><b style="color:var(--tx)">${eur(totalDe(j))}</b>${j.fatura==='Sim'?` <span style="font-size:12px">(${eur(j.valor)} + IVA ${eur(ivaDe(j))})</span> · 🧾 Fatura`:''}${j.pagamento&&j.pagamento!=='Por pagar'?'· '+esc(j.pagamento):''}</div>`:''}
 ${j.estado==='Orçamento dado'&&(j.orcamentos||[]).length?`<div class="m">💬 ${j.orcamentos.length>1?j.orcamentos.length+' orçamentos':'Orçamento'}: ${j.orcamentos.map(o=>`${o.d?esc(o.d)+' ':''}<b style="color:var(--tx)">${eur(o.v)}</b>`).join(' · ')}</div>`:''}
     ${porPagar?`<div class="m" style="color:var(--av);font-weight:600">⏳ Por pagar — o cliente paga depois</div>`:''}
@@ -375,7 +403,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 41 · 12/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 42 · 19/12</div>';
 }
 
 /* ---------- formulário ---------- */

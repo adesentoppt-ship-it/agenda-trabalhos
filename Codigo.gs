@@ -827,6 +827,7 @@ function lembrarIva_() {
   notificar_(admins_(), '🧾 IVA do ' + tri + 'º trimestre de ' + anoT + ': ' + v.toFixed(2).replace('.', ',') + ' €', quando + ' Fale com o contabilista.');
 }
 function lembrarFaturas_() {
+  try { lembrarValorRepassado_(); } catch (e) {} /* trabalho repassado/de fora sem valor */
 try { lembrarSalario_(); } catch (e) {}
 try { atualizarCdi_(); } catch (e) {}
   try { lembrarIva_(); } catch (e) {}
@@ -883,7 +884,8 @@ function repPublico_(acao, d) {
     const sim = v => v === 'Sim' ? 'Sim' : v === 'Não' ? 'Não' : '';
     const r = { aceite: sim(d.aceite), concluido: sim(d.concluido), fatura: sim(d.fatura), feito: String(d.feito || '').slice(0, 1500),
 valor: String(d.valor || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 10), material: String(d.material || '').replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 10),
-      em: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') };
+em: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') };
+    if (r.concluido === 'Sim' && !r.valor) throw new Error('Escreve o valor cobrado ao cliente');
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try { const sh = folha_(), linha = linhaDe_(sh, j.id); sh.getRange(linha, COLS.indexOf('repResp') + 1).setNumberFormat('@').setValue(JSON.stringify(r)); }
     finally { lock.releaseLock(); }
@@ -932,4 +934,25 @@ function repMarcar(d) {
     notificar_(admins, '📅 ' + quem + ' marcou o trabalho', j.nome + ' · ' + data.slice(8, 10) + '/' + data.slice(5, 7) + ' às ' + hora);
   } catch (e) { }
   return repPublico_('rep_ver', { t: tok });
+}
+
+/* Aviso ao admin: trabalho repassado / técnico de fora que já passou da hora (+3 h) e ainda não tem valor (1 vez por dia) */
+function lembrarValorRepassado_() {
+  const tz = Session.getScriptTimeZone(), agora = new Date(), hoje = Utilities.formatDate(agora, tz, 'yyyy-MM-dd');
+  const props = PropertiesService.getScriptProperties();
+  const admins = UTILIZADORES.filter(x => x.papel === 'admin').map(x => x.nome);
+  listar_().forEach(j => {
+    if (!/^(Repassado|Externo): /.test(String(j.tecnico || ''))) return;
+    if (['Cancelado', 'Orçamento recusado'].includes(j.estado)) return;
+    if (!(j.valor === '' || j.valor == null)) return;
+    let r = {}; try { r = j.repResp ? JSON.parse(j.repResp) : {}; } catch (e) { }
+    if (r.valor) return;
+    const quando = new Date(String(j.data) + 'T' + (String(j.hora || '00:00').slice(0, 5)) + ':00');
+    if (isNaN(quando) || agora - quando < 3 * 3600 * 1000) return;
+    const k = 'valorAviso_' + j.id;
+    if (props.getProperty(k) === hoje) return;
+    props.setProperty(k, hoje);
+    const quem = String(j.tecnico).replace(/^(Repassado|Externo): /, '');
+    notificar_(admins, '⚠️ Falta o valor', j.nome + ' · ' + quem + ' · ' + String(j.data).slice(8, 10) + '/' + String(j.data).slice(5, 7) + (j.hora ? ' às ' + j.hora : ''));
+  });
 }
