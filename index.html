@@ -89,7 +89,7 @@ td,th{padding:7px 4px;border-bottom:1px solid var(--bd);text-align:left}td.r,th.
 <nav id="nav" style="display:none">
 <button data-t="agenda" class="on" onclick="ir('agenda')"><b>📅</b>Agenda</button>
 <button data-t="novo" onclick="novo()"><b>➕</b>Novo</button>
-<button data-t="valores" onclick="ir('valores')"><b>💶</b>Valores</button> <button data-t="precos" onclick="ir('precos')"><b>💲</b>Preços</button>
+<button data-t="valores" onclick="ir('valores')"><b>💶</b>Valores</button><button data-t="precos" onclick="ir('precos')"><b>💲</b>Preços</button> <button data-t="avaliar" onclick="ir('avaliar')"><b>⭐</b>Avaliar</button>
 <button data-t="financas" onclick="ir('financas')"><b>💰</b>Finanças</button>
 </nav>
 <div id="toast"></div>
@@ -161,6 +161,43 @@ function escolherFora(i){
   if ($('#f_repassado')) $('#f_repassado').value = t.nome;
   if ($('#f_repTel')) $('#f_repTel').value = t.tel || '';
   const s = $('#f_tecnico'); if (s && s.value !== '__rep') s.value = '__ext';
+}
+
+/* ---------- ⭐ Avaliações no Google: QR codes das empresas ---------- */
+const AVALIACOES = [
+  ['A. DesentopPT', 'https://g.page/r/CXIXdMppHnltEBM/review'],
+  ['Araújo Desentupimentos', ''],
+  ['Silva Desentupimentos', ''],
+  ['Desentupimento de Esgoto', '']
+];
+function qrLib(){ return window.QRCode ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+function avaliar(){
+  $('#app').innerHTML = '<h2>⭐ Avaliações no Google</h2><div class="m" style="margin-bottom:8px">Mostra o QR code ao cliente para ele ler com a câmara do telemóvel, ou envia-lhe o link pelo WhatsApp.</div>'
+    + AVALIACOES.map(([n, l], i) => '<div class="card" style="text-align:center"><b style="font-size:17px">' + esc(n) + '</b>'
+      + (l ? '<div id="qr_' + i + '" style="display:flex;justify-content:center;margin:12px 0;background:#fff;padding:10px;border-radius:12px"></div>'
+        + '<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn2" onclick="qrGrande(' + i + ')">🔍 Mostrar grande</button><button class="btn2" onclick="avalWhats(' + i + ')">💬 Enviar por WhatsApp</button><button class="btn2" onclick="avalCopiar(' + i + ')">📋 Copiar link</button></div>'
+        : '<div class="m" style="margin-top:8px">Falta o link de avaliação desta empresa.</div>')
+      + '</div>').join('');
+  qrLib().then(() => AVALIACOES.forEach(([n, l], i) => { const e = $('#qr_' + i); if (e && l) new QRCode(e, { text: l, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); })).catch(() => toast('Sem internet para desenhar o QR code'));
+}
+function qrGrande(i){
+  const [n, l] = AVALIACOES[i];
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;color:#111;text-align:center';
+  d.innerHTML = '<div style="font-size:22px;font-weight:800;margin-bottom:6px">' + esc(n) + '</div><div style="font-size:16px;margin-bottom:16px">⭐ Avalie o nosso trabalho no Google</div><div id="qrG"></div><div style="margin-top:18px;font-size:14px;color:#555">Toque em qualquer lado para fechar</div>';
+  d.onclick = () => d.remove();
+  document.body.appendChild(d);
+  const w = Math.min(window.innerWidth, window.innerHeight) - 80;
+  qrLib().then(() => new QRCode(document.getElementById('qrG'), { text: l, width: w, height: w, correctLevel: QRCode.CorrectLevel.M }));
+}
+function avalWhats(i){
+  const [n, l] = AVALIACOES[i];
+  const txt = 'Olá! Obrigado por confiar na ' + n + ' 🙏\nSe gostou do nosso trabalho, pode deixar a sua avaliação no Google? Leva só 1 minuto:\n' + l;
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+function avalCopiar(i){
+  const l = AVALIACOES[i][1];
+  (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('✅ Link copiado')).catch(() => prompt('Copia o link:', l));
 }
 
 /* Cartão: aviso de falta de valor + lembrar o técnico pelo WhatsApp */
@@ -346,7 +383,7 @@ function precos(){
 /* botão ⚡ Imediato: põe a data de hoje e a hora atual */
 function agoraJa(){ const d = new Date(); $('#f_data').value = d.toLocaleDateString('sv'); $('#f_hora').value = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); toast('⚡ Marcado para agora'); }
 function ir(t){ TAB=t; document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
-if(t==='agenda') agenda(); else if(t==='valores') valores();else if(t==='financas') financas(); else if(t==='precos') precos(); window.scrollTo(0,0); }
+if(t==='agenda') agenda(); else if(t==='valores') valores();else if(t==='financas') financas();else if(t==='precos') precos(); else if(t==='avaliar') avaliar(); window.scrollTo(0,0); }
 
 /* ---------- agenda ---------- */
 function cartao(j){
@@ -403,7 +440,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 42 · 19/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 43 · 19/12</div>';
 }
 
 /* ---------- formulário ---------- */
