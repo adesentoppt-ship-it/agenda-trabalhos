@@ -168,7 +168,7 @@ const AVALIACOES = [
   ['A. DesentopPT', 'https://g.page/r/CXIXdMppHnltEBM/review'],
   ['Araújo Desentupimentos', 'https://www.google.com/search?q'+String.fromCharCode(61)+'Ara%C3%BAjo+Desentupimentos+-+Esgotos#lrd'+String.fromCharCode(61)+'0x85d37f003f563ad1:0xfbc4053cfc121fa4,3,,,,'],
   ['Silva Desentupimentos', 'https://www.google.com/search?q'+String.fromCharCode(61)+'Silva+Desentupimento+24h#lrd'+String.fromCharCode(61)+'0xd24655ab5659399:0xe3ddca761692710f,3,,,,'],
-  ['Desentupimento de Esgoto', '']
+  ['Desentupimento de Esgoto PT', 'https://g.page/r/CUAx_6zIcu0mEBM/review']
 ];
 function qrLib(){ return window.QRCode ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
 function avaliar(){
@@ -440,7 +440,7 @@ html += `<h2>Orçamentos dados</h2>` + (orc.length ? orc.map(cartao).join('') : 
 const ant = l.filter(j=>j.data<h).sort(ord).reverse();
 html += `<h2>Anteriores</h2>` + (ant.length ? ant.map(cartao).join('') : `<div class="card vazio">Sem trabalhos anteriores</div>`);
 }
-$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 44 · 19/12</div>';
+$('#lista').innerHTML = html + '<div style="text-align:center;font-size:11px;color:var(--mu);margin:18px 0 4px">versão 45 · 19/12</div>';
 }
 
 /* ---------- formulário ---------- */
